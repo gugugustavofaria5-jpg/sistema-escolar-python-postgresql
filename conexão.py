@@ -14,14 +14,14 @@ try:
 
         print("Conexão com PostgreSQL estabelecida com sucesso!")
 
-    with conexao.cursor() as cursor:
-        cursor.execute("SELECT current_database(), current_user")
+        with conexao.cursor() as cursor:
+            cursor.execute("SELECT current_database(), current_user")
 
-        resultado = cursor.fetchone()
+            resultado = cursor.fetchone()
 
-        print("Banco de dados:", resultado[0])
-        print("Usuário:", resultado[1])
-        
+            print("Banco de dados:", resultado[0])
+            print("Usuário:", resultado[1])
+
 except psycopg.Error as erro: 
     print(f"Erro ao conectar ao banco de dados: {erro}")
 
