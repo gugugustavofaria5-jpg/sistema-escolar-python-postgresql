@@ -1,7 +1,7 @@
-from conexão import opter_conexao
+from conexão import obter_conexao
 import psycopg
 
-conexao = opter_conexao()
+conexao = obter_conexao()
 cursor = conexao.cursor()
 
 while True:
@@ -27,57 +27,65 @@ while True:
         print(f"'{nome}' cadastrado.")
 
     # --- Cadastrar notas ---
-
     elif opcao == "2":
         nome = input("Nome do aluno: ")
-        cursor.execute("SELECT id FROM alunos WHERE nome = %s", (nome,))
+        cursor.execute("SELECT aluno_id FROM alunos WHERE nome = %s", (nome,))
         row = cursor.fetchone()
 
         if row:
             aluno_id = row[0]
-            materia = input("Matéria: ")
+            print("Digite as notas (deixe em branco se não tíver): ")
+            n1 = input(" Nota 1 (0-10): ") or None
+            n2 = input(" Nota 2 (0-10): ") or None
+            n3 = input(" Nota 3 (0-10): ") or None
+
             try:
-                nota = float(input("Nota (0-10): "))
+                n1 = float(n1) if n1 else None
+                n2 = float(n2) if n2 else None
+                n3 = float(n3) if n3 else None
+
                 cursor.execute(
-                    "INSERT INTO notas (aluno_id, materia, nota) VALUES (%s, %s, %s)",
-                    (aluno_id, materia, nota)
+                    "INSERT INTO notas (aluno_id, nota1, nota2, nota3) VALUES (%s, %s, %s, %s)",
+                    (aluno_id, n1, n2, n3)                
                 )
                 conexao.commit()
-                print(f"Nota de {materia} salva.")
+                print("Notas salvas.")
             except ValueError:
                 print("Nota inválida.")
         else:
             print("Aluno não encontrado.")
-
+            
     # --- Lista alunos ---
     elif opcao == "3":
-        cursor.execute("SeLECT id, nome FROM alunos ORDEM BY nome")
+        cursor.execute("SELECT aluno_id, nome FROM alunos ORDER BY nome")
         rows = cursor.fetchall()
         if rows:
             for row in rows:
                 print(f" {row[0]} - {row[1]}")
         else:
-            print("Nunhum aluno cadastrado.")
+            print("Nenhum aluno cadastrado.")
 
     # --- Cosultar boletim ---
     elif opcao == "4":
         nome = input("Nome do aluno: ")
-        cursor.execute("SELECT id, nome FROM alunos WHERE nome = %s", (nome,))
+        cursor.execute("SELECT aluno_id, nome FROM alunos WHERE nome = %s", (nome,))
+        row = cursor.fetchone()
 
         if row:
-            alunos_id = row[0]
+            aluno_id = row[0]
             cursor.execute(
-                "SELECT materia, nota FROM notas WHERE alunos_id = %s",
+                "SELECT nota1, nota2, nota3 FROM notas WHERE aluno_id = %s",
                 (aluno_id,)
             )
-            notas = cursor.fetchall()
+            nota_row = cursor.fetchone()
+
             print(f"\nBoletim de {row[1]}:")
-            if notas:
-                total = 0
-                for materia, nota in notas:
-                    print(f" {materia}: {nota}")
-                    total += nota
-                print(f" Média: {total/ len(notas):.2f}")
+            if nota_row:
+                notas = [n for n in nota_row if n is not None]
+                for i, n in enumerate(nota_row, 1):
+                    print(f" Nota {i}: {n if n is not None else '-'}")
+                if notas:
+                    print(f" Média: {sum(notas) / len(notas):.2f}")
             else:
                 print(" Nenhuma nota registrada.")
         else:
@@ -86,39 +94,41 @@ while True:
     # --- Atualizar notas ---
     elif opcao == "5":
         nome = input("Nome do aluno: ")
-        cursor.execute("SELECT id FROM alunos WHERE nome - %s", (nome,))
+        cursor.execute("SELECT aluno_id FROM alunos WHERE nome = %s", (nome,))
         row = cursor.fetchone()
 
         if row:
             aluno_id = row[0]
-            materia = input("Matéria a atualizar: ")
+            print("Digite as novas notas (deixe em branco para manter):")
+            n1 = input("  Nota 1: ") or None
+            n2 = input("  Nota 2: ") or None
+            n3 = input("  Nota 3: ") or None
 
-            cursor.execute(
-                "SELECT nota FROM notas WHELE aluno_id = %s AND materia = %s",
-                (aluno_id, materia)
-            )
-            atual = cursor.fetchone()
+            try:
+                n1 = float(n1) if n1 else None
+                n2 = float(n2) if n2 else None
+                n3 = float(n3) if n3 else None
 
-            if atual:
-                try:
-                    nova_nota = float(input(f"Nota nota (atual: {atual[0]}): "))
-                    cursor.execute(
-                        "UPDATE notas SET nota = %s WHERE aluno_id = %s AND matéria = %s",
-                        (nova_nota, aluno_id, materia)
-                    )
-                    conexao.commit()
-                    print(f"Nota de {materia} atualizada.")
-                except ValueError:
-                    print("Nota inválida.")
-            else:
-                print("Matéria não encontrada para este aluno.")
+                cursor.execute(
+                    "UPDATE notas SET nota1 = %s, nota2 = %s, nota3 = %s WHERE aluno_id = %s",
+                    (n1, n2, n3, aluno_id)
+                )
+                conexao.commit()
+
+                if cursor.rowcount == 0:
+                    print("Nunhuma nota para atualizar (cadastre antes com a opção 2).")
+                else:
+                    print("Notas atualizadas.")
+
+            except ValueError:
+                print("Nota inválida.")
         else:
-            print("Aluno não encontrado.")
+            print("Aluno não encontrado.")   
 
     # --- Excluir aluno ---
     elif opcao == "6":
         nome = input("Nome do aluno: ")
-        cursor.execute("DELETE FROM notas WHERE aluno_id = (SELECT id FROM alunos WHERE nome = %s)", (nome,))
+        cursor.execute("DELETE FROM notas WHERE aluno_id = (SELECT aluno_id FROM alunos WHERE nome = %s)", (nome,))
         cursor.execute("DELETE FROM alunos WHERE nome = %s", (nome,))
         conexao.commit()
         print(f"'{nome}' excluído.")
@@ -127,7 +137,7 @@ while True:
     elif opcao == "0":
         cursor.close()
         conexao.close()
-        print("Saíndo...")
+        print("Saindo...")
         break
 
     else:
